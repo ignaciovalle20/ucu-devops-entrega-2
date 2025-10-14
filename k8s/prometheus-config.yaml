@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  labels:
+    app: prometheus
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+
+    rule_files:
+      - "/etc/prometheus/rules/*.yml"
+
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets: []
+
+    scrape_configs:
+      - job_name: 'prometheus'
+        static_configs:
+          - targets: ['localhost:9090']
+
+      - job_name: 'coffee-shop-api'
+        static_configs:
+          - targets: ['coffee-shop-service:8080']
+        metrics_path: '/actuator/prometheus'
+        scrape_interval: 10s
+
+  alert-rules.yml: |
+    groups:
+    - name: coffee-shop-alerts
+      rules:
+      - alert: HighOrderVolume
+        expr: orders_per_product_5min > 10
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High order volume detected"
+          description: "Product {{ $labels.product_id }} has {{ $value }} orders in the last 5 minutes, exceeding threshold of 10"

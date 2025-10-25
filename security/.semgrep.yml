@@ -1,0 +1,39 @@
+# Reglas simples de Semgrep para Coffee Shop API
+
+rules:
+  # Seguridad básica
+  - id: hardcoded-secrets
+    patterns:
+      - pattern: password = "..."
+      - pattern: secret = "..."
+    message: "No hardcodear secretos"
+    languages: [java, yaml]
+    severity: ERROR
+
+  # Docker seguro
+  - id: dockerfile-root-user
+    patterns:
+      - pattern: USER root
+    message: "No usar root en Docker"
+    languages: [dockerfile]
+    severity: WARNING
+
+  # Logging correcto
+  - id: system-out-println
+    patterns:
+      - pattern: System.out.println(...)
+    message: "Usar logger en lugar de System.out"
+    languages: [java]
+    severity: INFO
+
+# Usar reglas oficiales
+include:
+  - p/security-audit
+  - p/java
+  - p/docker
+  - p/kubernetes
+
+# Ignorar archivos
+exclude:
+  - "*/target/*"
+  - "*Test.java"

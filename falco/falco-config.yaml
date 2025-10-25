@@ -1,0 +1,76 @@
+# Configuración personalizada de Falco para el proyecto Coffee Shop
+# Este archivo contiene configuraciones específicas para nuestro entorno
+
+# Configuración de salida JSON
+json_output: true
+json_include_output_property: true
+
+# Nivel de log
+log_level: info
+
+# Prioridad mínima de las reglas
+priority: debug
+
+# Configuración de salidas
+outputs:
+  rate: 1
+  max_burst: 1000
+
+# Configuración de syscalls
+syscall_event_drops:
+  actions:
+    - log
+    - alert
+  rate: 0.03333
+  max_burst: 1000
+
+# Configuración de archivos de reglas
+rules_file:
+  - /etc/falco/falco_rules.yaml
+  - /etc/falco/falco_rules.local.yaml
+  - /etc/falco/k8s_audit_rules.yaml
+  - /etc/falco/rules.d
+
+# Configuración de salida HTTP
+http_output:
+  enabled: true
+  url: "http://localhost:8765/"
+
+# Configuración de salida gRPC
+grpc:
+  enabled: true
+  bind_address: "0.0.0.0:5060"
+  threadiness: 0
+
+grpc_output:
+  enabled: true
+
+# Configuración de buffering
+buffered_outputs: false
+
+# Configuración de outputs
+outputs:
+  rate: 1
+  max_burst: 1000
+
+# Lista de macros personalizadas para nuestro entorno
+load_plugins: []
+
+# Configuración de webserver
+webserver:
+  enabled: true
+  listen_port: 8765
+  k8s_healthz_endpoint: /healthz
+  ssl_enabled: false
+  ssl_certificate: /etc/ssl/falco/falco.pem
+
+# Configuración específica para Kubernetes
+metadata_download:
+  max_mb: 100
+  chunk_wait_us: 1000
+  watch_freq_sec: 1
+
+# Configuración de base_syscalls
+base_syscalls:
+  custom_set: []
+  repair: false

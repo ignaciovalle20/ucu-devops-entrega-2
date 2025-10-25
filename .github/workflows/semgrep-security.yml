@@ -1,0 +1,237 @@
+name: Coffee Shop API - Security Analysis
+
+on:
+  push:
+    branches: [ main, master, develop ]
+    paths:
+      - 'src/**'
+      - 'pom.xml'
+      - 'Dockerfile'
+      - 'k8s/**'
+      - '.semgrep.yml'
+  pull_request:
+    branches: [ main, master, develop ]
+    paths:
+      - 'src/**'
+      - 'pom.xml'
+      - 'Dockerfile'
+      - 'k8s/**'
+      - '.semgrep.yml'
+  schedule:
+    # Ejecutar análisis diario a las 3 AM UTC
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      scan_type:
+        description: 'Tipo de análisis'
+        required: true
+        default: 'full'
+        type: choice
+        options:
+          - quick
+          - full
+          - security-only
+
+jobs:
+  semgrep-analysis:
+    name: Security Analysis - Coffee Shop API
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      
+      - name: Cache Maven dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2
+          key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
+          restore-keys: ${{ runner.os }}-m2
+      
+      - name: Build Semgrep Analysis Image
+        run: |
+          echo "🐳 Construyendo imagen de análisis para Coffee Shop API..."
+          docker build -f Dockerfile.semgrep -t coffee-shop-semgrep .
+      
+      - name: Run Semgrep Analysis with Docker
+        run: |
+          echo "🔍 Ejecutando análisis de seguridad para Coffee Shop API..."
+          docker run --rm -v $(pwd):/app coffee-shop-semgrep
+          
+          # Verificar que se generaron los reportes
+          if [ ! -d "semgrep-reports" ]; then
+            echo "❌ No se generaron reportes"
+            exit 1
+          fi
+          
+          # Mostrar resumen si existe el archivo combined.json
+          if [ -f "semgrep-reports/combined.json" ]; then
+            echo "📈 Resumen del análisis:"
+            TOTAL=$(jq '.results | length' semgrep-reports/combined.json)
+            ERRORS=$(jq '.results | map(select(.extra.severity == "ERROR")) | length' semgrep-reports/combined.json)
+            WARNINGS=$(jq '.results | map(select(.extra.severity == "WARNING")) | length' semgrep-reports/combined.json)
+            INFO=$(jq '.results | map(select(.extra.severity == "INFO")) | length' semgrep-reports/combined.json)
+            
+            echo "Total de hallazgos: $TOTAL"
+            echo "- Errores: $ERRORS"
+            echo "- Advertencias: $WARNINGS"
+            echo "- Información: $INFO"
+            
+            # Crear archivo de resumen para el step summary
+            cat > semgrep-summary.md << EOF
+          ## ☕ Coffee Shop API - Security Analysis Results
+          
+          | Métrica | Cantidad |
+          |---------|----------|
+          | **Total de hallazgos** | $TOTAL |
+          | 🚨 **Errores críticos** | $ERRORS |
+          | ⚠️ **Advertencias** | $WARNINGS |
+          | ℹ️ **Información** | $INFO |
+          
+          ### 🛠️ Stack Tecnológico Analizado
+          - ☕ Java 17
+          - 🌱 Spring Boot 3.3.4
+          - 🗄️ PostgreSQL
+          - 🐳 Docker
+          - ☸️ Kubernetes
+          - 📊 Prometheus/Grafana
+          
+          EOF
+            
+            if [ "$ERRORS" -gt 0 ]; then
+              echo "### 🚨 Hallazgos Críticos" >> semgrep-summary.md
+              jq -r '.results[] | select(.extra.severity == "ERROR") | "- **\(.check_id)**: \(.extra.message) (\`\(.path):\(.start.line)\`)"' semgrep-reports/combined.json | head -10 >> semgrep-summary.md
+              if [ "$ERRORS" -gt 10 ]; then
+                echo "- ... y $(($ERRORS - 10)) más. Ver reporte completo en los artifacts." >> semgrep-summary.md
+              fi
+            else
+              echo "### ✅ ¡Excelente!" >> semgrep-summary.md
+              echo "No se encontraron errores críticos de seguridad." >> semgrep-summary.md
+            fi
+          fi
+        continue-on-error: true
+      
+      - name: Upload Semgrep results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coffee-shop-semgrep-results
+          path: |
+            semgrep-reports/
+            semgrep-summary.md
+          retention-days: 30
+      
+      - name: Add job summary
+        if: always()
+        run: |
+          if [ -f semgrep-summary.md ]; then
+            cat semgrep-summary.md >> $GITHUB_STEP_SUMMARY
+          fi
+      
+      - name: Comment PR with results
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            try {
+              const results = JSON.parse(fs.readFileSync('semgrep-reports/combined.json', 'utf8'));
+              const findings = results.results || [];
+              
+              const errorCount = findings.filter(f => f.extra.severity === 'ERROR').length;
+              const warningCount = findings.filter(f => f.extra.severity === 'WARNING').length;
+              const infoCount = findings.filter(f => f.extra.severity === 'INFO').length;
+              
+              let comment = `## ☕ Coffee Shop API - Security Analysis Results
+              
+              | Métrica | Cantidad |
+              |---------|----------|
+              | **Total de hallazgos** | ${findings.length} |
+              | 🚨 **Errores críticos** | ${errorCount} |
+              | ⚠️ **Advertencias** | ${warningCount} |
+              | ℹ️ **Información** | ${infoCount} |
+              
+              ### 🛠️ Stack Analizado
+              Java 17 • Spring Boot • PostgreSQL • Docker • Kubernetes
+              `;
+              
+              if (errorCount > 0) {
+                comment += `\n### 🚨 Errores Críticos\n`;
+                const criticalFindings = findings.filter(f => f.extra.severity === 'ERROR').slice(0, 5);
+                criticalFindings.forEach(finding => {
+                  comment += `- **${finding.check_id}**: ${finding.extra.message} (\`${finding.path}:${finding.start.line}\`)\n`;
+                });
+                if (errorCount > 5) {
+                  comment += `\n... y ${errorCount - 5} más. Ver el reporte completo en los artifacts.\n`;
+                }
+              } else {
+                comment += `\n### ✅ ¡Excelente!\nNo se encontraron errores críticos de seguridad en Coffee Shop API.\n`;
+              }
+              
+              comment += `\n📊 **Reporte completo disponible en los artifacts del workflow.**`;
+              
+              github.rest.issues.createComment({
+                issue_number: context.issue.number,
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                body: comment
+              });
+            } catch (error) {
+              console.log('Error procesando resultados de Semgrep:', error);
+              github.rest.issues.createComment({
+                issue_number: context.issue.number,
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                body: '## ☕ Coffee Shop API - Security Analysis\n\n❌ Error procesando los resultados del análisis. Ver logs del workflow para más detalles.'
+              });
+            }
+      
+      - name: Fail if critical issues found
+        run: |
+          if [ -f semgrep-reports/combined.json ]; then
+            if command -v jq &> /dev/null; then
+              ERRORS=$(jq '.results | map(select(.extra.severity == "ERROR")) | length' semgrep-reports/combined.json)
+              if [ "$ERRORS" -gt 0 ]; then
+                echo "❌ Se encontraron $ERRORS errores críticos de seguridad"
+                echo "🔍 Revisar el reporte detallado en los artifacts"
+                exit 1
+              fi
+            fi
+          fi
+          echo "✅ No se encontraron errores críticos de seguridad"
+
+  # Job adicional para análisis con Semgrep Cloud (opcional)
+  semgrep-cloud:
+    name: Semgrep Cloud Analysis
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      - name: Run Semgrep Cloud
+        run: |
+          python -m pip install semgrep
+          semgrep --config=auto --json --output=semgrep-cloud-results.json .
+        env:
+          SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+        continue-on-error: true
+      
+      - name: Upload Cloud results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coffee-shop-semgrep-cloud-results
+          path: semgrep-cloud-results.json
+          retention-days: 30

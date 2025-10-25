@@ -1,0 +1,61 @@
+# Archivos y directorios a ignorar en el análisis de Semgrep para Coffee Shop API
+
+# Directorios de build de Maven
+target/
+build/
+.mvn/
+
+# Archivos de configuración de Maven
+mvnw
+mvnw.cmd
+
+# Dependencias
+node_modules/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# Archivos de logs y temporales
+*.log
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+
+# Archivos generados
+*.min.js
+*.min.css
+*.map
+*.bundle.js
+
+# Directorios de pruebas (opcional - remover si quieres analizar tests)
+src/test/
+*Test.java
+*Tests.java
+*TestCase.java
+
+# Archivos de configuración
+.git/
+.gitignore
+.dockerignore
+.env*
+
+# Archivos de IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+
+# Archivos específicos del proyecto
+grafana-dashboard.json
+prometheus-config.yaml
+
+# Archivos de documentación
+*.md
+*.txt
+*.pdf

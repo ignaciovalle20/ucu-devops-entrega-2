@@ -1,0 +1,28 @@
+# Este deployment debería ser RECHAZADO por la política
+# porque no especifica etiquetas (implícitamente usa 'latest')
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bad-app-no-tag
+  namespace: default
+  labels:
+    app: bad-app-no-tag
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bad-app-no-tag
+  template:
+    metadata:
+      labels:
+        app: bad-app-no-tag
+    spec:
+      containers:
+      - name: nginx
+        image: nginx  # ❌ Sin etiqueta = latest implícito
+        ports:
+        - containerPort: 80
+      initContainers:
+      - name: init-container
+        image: busybox  # ❌ Sin etiqueta = latest implícito
+        command: ['sh', '-c', 'echo "Initializing..."']

@@ -1,0 +1,15 @@
+# Archivos a ignorar en análisis de Trivy
+
+# Archivos de build
+target/
+*.jar
+*.class
+
+# Archivos de configuración
+.git/
+.vscode/
+.idea/
+
+# Archivos de documentación
+*.md
+*.txt

@@ -1,0 +1,61 @@
+# Este deployment debería ser ACEPTADO por la política
+# porque usa etiquetas específicas
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: good-app
+  namespace: default
+  labels:
+    app: good-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: good-app
+  template:
+    metadata:
+      labels:
+        app: good-app
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      initContainers:
+      - name: init-container
+        image: busybox:1.35.0  # ✅ Etiqueta específica
+        command: ['sh', '-c', 'echo "Initializing..." && sleep 5']
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          runAsUser: 1000
+      containers:
+      - name: nginx
+        image: nginx:1.21.6-alpine  # ✅ Etiqueta específica
+        ports:
+        - containerPort: 80
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          runAsUser: 1000
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "250m"
+          limits:
+            memory: "128Mi"
+            cpu: "500m"
+      - name: redis
+        image: redis:7.0.8-alpine  # ✅ Etiqueta específica
+        ports:
+        - containerPort: 6379
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          runAsUser: 1000
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "250m"
+          limits:
+            memory: "128Mi"
+            cpu: "500m"

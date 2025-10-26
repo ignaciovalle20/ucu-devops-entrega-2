@@ -49,11 +49,22 @@ echo "📊 Deploying Grafana..."
 kubectl apply -f k8s/grafana-deployment.yaml
 kubectl apply -f k8s/grafana-service.yaml
 
+# Deploy Alertmanager
+echo "🔔 Deploying Alertmanager..."
+kubectl apply -f k8s/alertmanager-config.yaml
+kubectl apply -f k8s/alertmanager-deployment.yaml
+
+# Deploy MailHog
+echo "📧 Deploying MailHog..."
+kubectl apply -f k8s/mailhog-deployment.yaml
+
 # Wait for deployments to be ready
 echo "⏳ Waiting for deployments to be ready..."
 kubectl wait --for=condition=available deployment/coffee-shop-api --timeout=300s
 kubectl wait --for=condition=available deployment/prometheus --timeout=300s
 kubectl wait --for=condition=available deployment/grafana --timeout=300s
+kubectl wait --for=condition=available deployment/alertmanager --timeout=300s
+kubectl wait --for=condition=available deployment/mailhog --timeout=300s
 
 # Get service URLs
 echo ""
@@ -69,8 +80,6 @@ echo "☕ Coffee Shop API:"
 echo "   http://$MINIKUBE_IP:30080"
 echo "   Health check: http://$MINIKUBE_IP:30080/actuator/health"
 echo "   Metrics: http://$MINIKUBE_IP:30080/actuator/prometheus"
-echo "   Swagger UI: http://$MINIKUBE_IP:30080/swagger-ui.html"
-echo "   API Docs: http://$MINIKUBE_IP:30080/api-docs"
 echo ""
 
 echo "📈 Prometheus:"
@@ -83,6 +92,14 @@ echo "   Username: admin"
 echo "   Password: admin"
 echo ""
 
+echo "🔔 Alertmanager:"
+echo "   http://$MINIKUBE_IP:30093"
+echo ""
+
+echo "📧 MailHog (Email Testing):"
+echo "   http://$MINIKUBE_IP:30025"
+echo ""
+
 echo "🔧 Useful commands:"
 echo "==================="
 echo "View pods: kubectl get pods"
@@ -93,13 +110,19 @@ echo ""
 
 echo "📝 Example API calls:"
 echo "====================="
-echo "# Create a product"
-echo "curl -X POST http://$MINIKUBE_IP:30080/api/products \\"
-echo "  -H 'Content-Type: application/json' \\"
-echo "  -d '{\"name\": \"Cappuccino\", \"price\": 3.50}'"
-echo ""
 echo "# Create an order"
 echo "curl -X POST http://$MINIKUBE_IP:30080/api/orders \\"
 echo "  -H 'Content-Type: application/json' \\"
-echo "  -d '{\"productId\": 1, \"quantity\": 2}'"
+echo "  -d '{\"customerName\": \"Ana García\", \"drink\": \"Cappuccino\", \"quantity\": 2}'"
+echo ""
+echo "# Get all orders"
+echo "curl http://$MINIKUBE_IP:30080/api/orders"
+echo ""
+echo "# Update order status"
+echo "curl -X PATCH http://$MINIKUBE_IP:30080/api/orders/1/status/DELIVERED"
+echo ""
+echo "# Trigger alert (create 6 orders in 3 minutes)"
+echo "for i in {1..6}; do curl -s -X POST http://$MINIKUBE_IP:30080/api/orders \\"
+echo "  -H 'Content-Type: application/json' \\"
+echo "  -d '{\"customerName\": \"Test\", \"drink\": \"Latte\", \"quantity\": 1}' && sleep 2; done"
 echo ""

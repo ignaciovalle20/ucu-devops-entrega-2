@@ -1,0 +1,55 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager-config
+  labels:
+    app: alertmanager
+data:
+  alertmanager.yml: |
+    global:
+      smtp_smarthost: 'mailhog-service:1025'
+      smtp_from: 'alertmanager@coffeeshop.local'
+      smtp_require_tls: false
+
+    route:
+      group_by: ['alertname', 'cluster']
+      group_wait: 10s
+      group_interval: 10s
+      repeat_interval: 12h
+      receiver: 'email-notifications'
+
+    receivers:
+    - name: 'email-notifications'
+      email_configs:
+      - to: 'team@coffeeshop.local'
+        headers:
+          Subject: '🚨 [{{ .Status | toUpper }}] {{ .GroupLabels.alertname }}'
+        html: |
+          <html>
+          <head>
+            <style>
+              body { font-family: Arial, sans-serif; }
+              .alert { padding: 20px; border-radius: 5px; margin: 10px 0; }
+              .firing { background-color: #ffebee; border-left: 5px solid #f44336; }
+              .resolved { background-color: #e8f5e9; border-left: 5px solid #4caf50; }
+              .info { color: #666; font-size: 12px; }
+            </style>
+          </head>
+          <body>
+            <h2>☕ Coffee Shop Alert</h2>
+            {{ range .Alerts }}
+            <div class="alert {{ .Status }}">
+              <h3>{{ .Labels.alertname }}</h3>
+              <p><strong>Status:</strong> {{ .Status | toUpper }}</p>
+              <p><strong>Severity:</strong> {{ .Labels.severity }}</p>
+              <p><strong>Summary:</strong> {{ .Annotations.summary }}</p>
+              <p><strong>Description:</strong> {{ .Annotations.description }}</p>
+              <p class="info"><strong>Started:</strong> {{ .StartsAt.Format "2006-01-02 15:04:05" }}</p>
+              {{ if .EndsAt }}
+              <p class="info"><strong>Ended:</strong> {{ .EndsAt.Format "2006-01-02 15:04:05" }}</p>
+              {{ end }}
+            </div>
+            {{ end }}
+          </body>
+          </html>
+

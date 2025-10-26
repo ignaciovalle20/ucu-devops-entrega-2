@@ -1,9 +1,8 @@
 package com.coffeeshop.service;
 
 import com.coffeeshop.model.Order;
-import com.coffeeshop.model.Product;
+import com.coffeeshop.model.Order.OrderStatus;
 import com.coffeeshop.repository.OrderRepository;
-import com.coffeeshop.repository.ProductRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -17,29 +16,23 @@ public class OrderService {
     private OrderRepository orderRepository;
     
     @Autowired
-    private ProductRepository productRepository;
-    
-    @Autowired
     private OrderMonitoringService orderMonitoringService;
     
     public Order createOrder(Order order) {
-        if (order.getProductId() == null) {
-            throw new IllegalArgumentException("Product ID cannot be null");
+        if (order.getCustomerName() == null || order.getCustomerName().trim().isEmpty()) {
+            throw new IllegalArgumentException("Customer name cannot be null or empty");
+        }
+        if (order.getDrink() == null || order.getDrink().trim().isEmpty()) {
+            throw new IllegalArgumentException("Drink cannot be null or empty");
         }
         if (order.getQuantity() == null || order.getQuantity() <= 0) {
             throw new IllegalArgumentException("Quantity must be greater than zero");
         }
         
-        // Verify product exists
-        Optional<Product> product = productRepository.findById(order.getProductId());
-        if (product.isEmpty()) {
-            throw new IllegalArgumentException("Product not found with ID: " + order.getProductId());
-        }
-        
         Order savedOrder = orderRepository.save(order);
         
-        // Track order for monitoring
-        orderMonitoringService.trackOrder(savedOrder);
+        // Track order creation for monitoring
+        orderMonitoringService.trackOrderCreated(savedOrder);
         
         return savedOrder;
     }
@@ -52,7 +45,29 @@ public class OrderService {
         return orderRepository.findById(id);
     }
     
-    public List<Order> getOrdersByProduct(Long productId) {
-        return orderRepository.findByProductId(productId);
+    public Order updateOrderStatus(Long id, OrderStatus status) {
+        Optional<Order> orderOpt = orderRepository.findById(id);
+        if (orderOpt.isEmpty()) {
+            throw new IllegalArgumentException("Order not found with ID: " + id);
+        }
+        
+        Order order = orderOpt.get();
+        OrderStatus oldStatus = order.getStatus();
+        order.setStatus(status);
+        Order savedOrder = orderRepository.save(order);
+        
+        // Track if order was delivered
+        if (status == OrderStatus.DELIVERED && oldStatus != OrderStatus.DELIVERED) {
+            orderMonitoringService.trackOrderDelivered(savedOrder);
+        }
+        
+        return savedOrder;
+    }
+    
+    public void deleteOrder(Long id) {
+        if (!orderRepository.existsById(id)) {
+            throw new IllegalArgumentException("Order not found with ID: " + id);
+        }
+        orderRepository.deleteById(id);
     }
 }

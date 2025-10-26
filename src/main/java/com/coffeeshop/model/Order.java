@@ -11,31 +11,31 @@ public class Order {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     
-    @Column(name = "product_id", nullable = false)
-    private Long productId;
+    @Column(name = "customer_name", nullable = false)
+    private String customerName;
+    
+    @Column(nullable = false)
+    private String drink;
     
     @Column(nullable = false)
     private Integer quantity;
     
-    @Column(name = "order_time", nullable = false)
-    private LocalDateTime orderTime;
+    @Column(name = "created_at", nullable = false)
+    private LocalDateTime createdAt;
     
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private OrderStatus status;
     
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "product_id", insertable = false, updatable = false)
-    private Product product;
-    
     public Order() {
-        this.orderTime = LocalDateTime.now();
-        this.status = OrderStatus.PENDING;
+        this.createdAt = LocalDateTime.now();
+        this.status = OrderStatus.NEW;
     }
     
-    public Order(Long productId, Integer quantity) {
+    public Order(String customerName, String drink, Integer quantity) {
         this();
-        this.productId = productId;
+        this.customerName = customerName;
+        this.drink = drink;
         this.quantity = quantity;
     }
     
@@ -48,12 +48,20 @@ public class Order {
         this.id = id;
     }
     
-    public Long getProductId() {
-        return productId;
+    public String getCustomerName() {
+        return customerName;
     }
     
-    public void setProductId(Long productId) {
-        this.productId = productId;
+    public void setCustomerName(String customerName) {
+        this.customerName = customerName;
+    }
+    
+    public String getDrink() {
+        return drink;
+    }
+    
+    public void setDrink(String drink) {
+        this.drink = drink;
     }
     
     public Integer getQuantity() {
@@ -64,12 +72,12 @@ public class Order {
         this.quantity = quantity;
     }
     
-    public LocalDateTime getOrderTime() {
-        return orderTime;
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
     }
     
-    public void setOrderTime(LocalDateTime orderTime) {
-        this.orderTime = orderTime;
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
     }
     
     public OrderStatus getStatus() {
@@ -80,15 +88,7 @@ public class Order {
         this.status = status;
     }
     
-    public Product getProduct() {
-        return product;
-    }
-    
-    public void setProduct(Product product) {
-        this.product = product;
-    }
-    
     public enum OrderStatus {
-        PENDING, CONFIRMED, PREPARING, READY, COMPLETED, CANCELLED
+        NEW, IN_PROGRESS, READY, DELIVERED, CANCELED
     }
 }
